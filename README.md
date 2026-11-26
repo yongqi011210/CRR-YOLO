@@ -37,10 +37,10 @@ CRR-YOLO/
 
 The modified Ultralytics code in this repository is based on **Ultralytics 8.3.203**. The repository is a project source snapshot rather than a complete standalone Ultralytics distribution. For reproduction, prepare a compatible Ultralytics 8.3.203 environment and integrate the supplied modified source files and module registrations. Configure dataset paths locally before training.
 
-The historical repository URL below remains valid through GitHub's automatic redirect after the repository is renamed:
+Clone the renamed repository using its current URL:
 
 ```bash
-git clone https://github.com/yongqi011210/CRU-YOLO.git CRR-YOLO
+git clone https://github.com/yongqi011210/CRR-YOLO.git
 cd CRR-YOLO/CRU-YOLO
 ```
 
