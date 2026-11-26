@@ -1,148 +1,105 @@
-# CRU-YOLO: Collaborative Refinement for Rotated Object Detection
+# CRR-YOLO: A Task-Specific Collaborative Framework for Rotated SAR Ship Detection
 
-## 🔍 Key Features
+CRR-YOLO is an end-to-end rotated object detection framework built upon YOLOv8-OBB for ship detection in synthetic aperture radar (SAR) imagery. It integrates cascaded angle refinement, pre-fusion directional feature attention, and rotation-aware bounding box regression.
 
-- **Cascade Rotated Refinement (Cascade-YOLO)**
-  - Multi-stage coarse-to-fine refinement of rotated bounding boxes
-  - Joint optimization of object center, scale, and orientation
-  - Improves localization stability and reduces regression noise in complex scenes
+## Key Features
 
-- **Cross-Stage Attention (CSA)**
-  - Explicit information interaction between consecutive cascade stages
-  - Alleviates error accumulation during multi-stage refinement
-  - Enhances consistency across iterative regression stages
+- **Cascade-YOLO:** two-stage angle refinement with Cross-Stage Attention (CSA), progressively refining orientation representations across cascade stages.
+- **Rotation-Consistent Feature Attention (RCFA):** multi-directional feature responses are weighted and aggregated before FPN/PAN fusion, with channel gating and residual enhancement. The implementation does not use geometric feature rotation or grid sampling.
+- **Rotation-Aware Bounding Box Regression (RABR):** direction-aware feature enhancement with four variants: RABR-S, RABR-C, RABR-M, and RABR-MC. RABR-MC combines multi-scale feature fusion and channel attention.
+- **Integrated CRR-YOLO:** combines Cascade-YOLO, RCFA, and RABR-MC in one YOLOv8-OBB detection pipeline.
 
-- **Rotation-Consistent Feature Alignment (RCFA)**
-  - Inserted before multi-scale feature fusion to align orientation-sensitive features
-  - Reduces cross-scale rotational inconsistency in feature representations
-  - Strengthens rotation-consistent semantic features for downstream detection
+## Repository Structure
 
-- **Rotation-Aware Bounding Box Regression (RABR)**
-  - Direction-enhanced regression branch for stabilized OBB prediction
-  - Supports multiple variants: RABR-S, RABR-C, RABR-M, and RABR-MC
-  - RABR-MC is recommended as the default configuration in our experiments
+The implementation is retained in the historical `CRU-YOLO/` subdirectory; this folder name is not changed by renaming the GitHub repository.
 
-- **Ultralytics-Compatible Design**
-  - Fully compatible with the Ultralytics YOLO-OBB training and inference pipeline
-  - All components are enabled directly via YAML configuration
-  - No modification to the overall training workflow is required
-
-## 📁 Repository Structure
 ```text
-CRU-YOLO/
-├── ultralytics/
-│   └── nn/
-│       └── modules/
-│           ├── obb_cascade.py      # Cascade rotated OBB head (Cascade-YOLO) with CSA and RABR
-│           ├── rcfa.py             # Rotation-Consistent Feature Alignment (RCFA)
-│           └── __init__.py
-├── configs/
-│   └── cascade-yolov8-obb.yaml     # CRU-YOLO model configuration
-├── train.py
-├── README.md
-└── requirements.txt
+CRR-YOLO/
+├── CRU-YOLO/
+│   ├── cascade-yolov8-obb.yaml
+│   ├── ssdd.yaml
+│   ├── train.py
+│   ├── eval.py
+│   ├── predict.py
+│   └── ultralytics/
+│       └── nn/
+│           ├── tasks.py
+│           └── modules/
+│               ├── CascadeHead.py
+│               ├── rcfa.py
+│               └── __init__.py
+├── train.py        # Separate legacy script; not the CRR-YOLO training entry point
+├── LICENSE
+└── README.md
 ```
 
-## ⚙️ Installation
+## Environment and Installation
+
+The modified Ultralytics code in this repository is based on **Ultralytics 8.3.203**. The repository is a project source snapshot rather than a complete standalone Ultralytics distribution. For reproduction, prepare a compatible Ultralytics 8.3.203 environment and integrate the supplied modified source files and module registrations. Configure dataset paths locally before training.
+
+The historical repository URL below remains valid through GitHub's automatic redirect after the repository is renamed:
 
 ```bash
-git clone https://github.com/yongqi011210/CRU-YOLO.git
-cd CRU-YOLO
-pip install -r requirements.txt
+git clone https://github.com/yongqi011210/CRU-YOLO.git CRR-YOLO
+cd CRR-YOLO/CRU-YOLO
 ```
 
-- Python ≥ 3.8
-- PyTorch ≥ 1.13
-- Ultralytics YOLO with OBB support
+## Model Configuration
 
-## 🚀 Usage
-
-### Register custom modules
-
-```python
-# ultralytics/nn/tasks.py
-from ultralytics.nn.modules.obb_cascade import OBB_CascadeHead
-from ultralytics.nn.modules.rcfa import RCFA
-```
-
-```python
-# ultralytics/nn/modules/__init__.py
-from .obb_cascade import OBB_CascadeHead
-from .rcfa import RCFA
-```
-
-### Model configuration (YAML)
+The supplied `cascade-yolov8-obb.yaml` configures the cascade head as follows:
 
 ```yaml
 - [[18, 21, 24], 1, OBB_CascadeHead, [nc, 1, 2, True, "mc", False, False]]
 ```
 
-```text
-[nc, ne, cascade_stages, use_csa, rabr_mode, return_all_stages, debug]
-```
-- cascade_stages: number of cascade refinement stages
+The arguments are `[nc, ne, cascade_stages, use_csa, rabr_mode, return_all_stages, debug]`.
 
-- use_csa: enable Cross-Stage Attention between stages
+- `nc`: number of object classes.
+- `ne`: angle representation dimension.
+- `cascade_stages`: number of angle-refinement stages.
+- `use_csa`: enable Cross-Stage Attention.
+- `rabr_mode`: select `none`, `s`, `c`, `m`, or `mc`.
+- `return_all_stages`: optionally return intermediate angle predictions.
+- `debug`: enable debugging output.
 
-- rabr_mode: select RABR variant from {s, c, m, mc}
+## Training Example
 
-- return_all_stages: output intermediate predictions for analysis
-
-- debug: enable debug logging
-
-
-### Training
+After preparing the compatible environment and configuring the dataset YAML, a command-line training example is:
 
 ```bash
-yolo obb train model=cascade-yolov8-obb.yaml data=ssdd.yaml imgsz=512 batch=4 epochs=50 device=0 pretrained=False workers=0 name=yolov8-obb
+yolo obb train model=cascade-yolov8-obb.yaml data=ssdd.yaml imgsz=512 batch=4 epochs=50 device=0 pretrained=False workers=0
 ```
 
+This is an example invocation, not a complete reproduction protocol. The checked-in `ssdd.yaml` is a historical configuration with a machine-specific dataset path and `val: test`. For a sound experimental workflow, create a validation split from the designated training partition and reserve the official test partition for final evaluation only.
 
-## 📊 Notes on Training and Stride Inference
+## Reported Results
 
-Ultralytics performs a dummy forward pass during model construction to automatically infer feature strides.
+The complete CRR-YOLO model reports the following AP50:95 results in the revised manuscript:
 
-To maintain compatibility with this mechanism, CRU-YOLO ensures that the cascade rotated detection head returns valid tensor outputs during stride inference.
-The full multi-stage refinement process is activated only during training and inference, thereby enabling cascade optimization without affecting stride estimation.
+| Dataset | Offshore | Inshore |
+| --- | ---: | ---: |
+| RSDD-SAR | 0.7621 | 0.5353 |
+| SSDD+ | 0.7990 | 0.6364 |
 
-## 🧪 Supported Applications
+RABR-MC achieves the highest AP50:95 among the four RABR variants across the four reported dataset subsets. However, other variants lead on some Recall, Precision, or AP50 results. Likewise, the full model's advantage over individual and paired module combinations depends on the scene subset and evaluation metric; the reported results do not imply uniform superiority on every metric.
 
-- SAR ship detection in near-shore and off-shore scenes
-- Remote sensing rotated object detection
-- Arbitrary-oriented object detection in complex backgrounds
-
-
-## 📌 Citation
+## Citation
 
 ```bibtex
-@article{CRUYOLO,
-  title   = {CRU-YOLO: Collaborative Refinement for Rotated Object Detection},
-  author  = {Kang, Yongqi},
-  journal = {Under Review},
+@article{CRRYOLO2026,
+  title   = {CRR-YOLO: A Task-Specific Collaborative Framework for Rotated SAR Ship Detection},
+  author  = {Kang, Yongqi and Qu, Haiping},
+  journal = {Marine Geodesy, under review},
   year    = {2026}
 }
 ```
 
-```bibtex
-@software{ultralytics_yolo,
-  author  = {Jocher, Glenn and Chaurasia, Ayush and Qiu, Jing},
-  title   = {Ultralytics YOLO},
-  year    = {2023},
-  url     = {https://github.com/ultralytics/ultralytics},
-  license = {AGPL-3.0}
-}
-```
+## License
 
+The repository includes an Apache License 2.0 license file. Some included Ultralytics-derived source files are subject to their upstream AGPL-3.0 terms. Review the relevant source headers and license terms before reuse or redistribution.
 
-## 📜 License
-
-This project is released under the **Apache License 2.0**.
-
-CRU-YOLO is built upon **Ultralytics YOLO**, which is licensed under **AGPL-3.0**. Users must comply with the terms of both licenses.
-
-
-## 🙌 Acknowledgements
+## Acknowledgements
 
 - Ultralytics YOLO
 - OpenMMLab
-- Public SAR ship detection datasets (RSDD-SAR, SSDD+)
+- Public SAR ship detection datasets, including RSDD-SAR and SSDD+
